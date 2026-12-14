@@ -115,7 +115,7 @@ token=REPLACE_WITH_YOUR_OWN_RANDOM_TOKEN
 callback_url=https://your-server.example/wechat/events
 ```
 
-业务请求使用运行微信那台电脑的 IP；官网地址用于产品、试用与文档。`GET/HEAD /health`、`/docs` 及其静态文档免 token；业务接口需 Bearer token，并继续校验实际账号和授权时间。
+业务接口请使用运行微信电脑的 IP；官网用于试用编译与文档查阅。`GET/HEAD /health`、`/docs` 及其静态文档免 token；业务接口需 Bearer token，并继续校验实际账号和授权时间。
 
 ```sh
 BASE_URL="http://WINDOWS_IP:30001"
