@@ -147,6 +147,8 @@ print(response.json())
 
 [回调字段、图片 DAT 路径与视频属性](docs/配置与消息回调.md) · [回调协议](docs/CALLBACKS.md)
 
+可直接运行 [Python 回调与自动回复示例](examples/python-callback/README.md)：包含服务代码、`requirements.txt`、配置模板和启动说明，收到普通消息后向原会话回复“你好”，支持回调事件去重。
+
 ## 文档导航
 
 | 文档 | 内容 |

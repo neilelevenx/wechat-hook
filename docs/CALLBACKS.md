@@ -96,3 +96,9 @@ message_type=3 的消息事件额外包含 image 对象，与 GET /messages/rece
 ## 图片格式范围
 
 PNG、JPEG、GIF、BMP、WebP 可解码。WXGF 原图转码暂不支持，当前返回422/native_decode_failed；如果 dat_paths 包含已下载的 JPEG 缩略图，可明确选择 _t.dat 解码，输出仅为缩略图，不代表原图转换成功。
+
+## Python 回调与自动回复示例
+
+[下载与启动说明](../examples/python-callback/README.md) · [服务代码](../examples/python-callback/server.py) · [requirements.txt](../examples/python-callback/requirements.txt)
+
+提供纯 Python 标准库服务：接收回调后先持久保存，再后台调用 `/SendTextMsg` 回复“你好”。私聊回复原联系人，群消息回复原群，通知和本人消息不触发；按 `event_id` 去重，失败或发送结果不明时不自动补发。配置 `config.ini` 与微信目录 `wx.ini` 中的回调 URL 后即可运行。
