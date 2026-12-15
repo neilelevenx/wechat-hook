@@ -1,4 +1,0 @@
-[wx]
-port=30001
-token=REPLACE_WITH_WX_INI_TOKEN
-callback_url=http://127.0.0.1:8088/wechat/events/REPLACE_WITH_RANDOM_CALLBACK_KEY

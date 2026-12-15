@@ -105,7 +105,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 1. 安装 [Windows 微信 4.2.1.11 x64](https://wx.increns.cn/downloads/WeChatWin_4.2.1.11.exe?v=16110060)，[核对版本与 SHA256](docs/INSTALLER.md)。
 2. 在 [官网](https://wx.increns.cn) 使用真实登录 wxid 生成账号专属 DLL。固定试用七天，同一 wxid 可重复编译，沿用首次起止时间。
 3. 退出微信，将版本目录中的原厂 `mmmojo_64.dll` 备份为 `mmmojo_64.original.dll`，再放入下载的代理 DLL。
-4. 在同目录放置 [wx.ini](docs/wx.ini)，设置自己的随机 token、端口和回调地址。
+4. 在同目录放置 [wx.ini](wx.ini)，设置自己的随机 token、端口和回调地址。
 5. 启动微信并登录授权账号，按需允许 Windows 防火墙专用网络入站。
 
 ```ini
@@ -147,7 +147,23 @@ print(response.json())
 
 [回调字段、图片 DAT 路径与视频属性](docs/配置与消息回调.md) · [回调协议](docs/CALLBACKS.md)
 
-可直接运行 [Python 回调与自动回复示例](examples/python-callback/README.md)：包含服务代码、`requirements.txt`、配置模板和启动说明，收到普通消息后向原会话回复“你好”，支持回调事件去重。
+### Python 回调测试
+
+文件都在仓库根目录：[callback_server.py](callback_server.py) · [wx.ini](wx.ini) · [requirements.txt](requirements.txt)。服务代码只有一个文件，无第三方依赖，无需 `config.ini` 或数据库。
+
+1. 编辑根目录 `wx.ini`，填写与微信客户端一致的 `token`。默认微信接口端口为30001，回调地址为 `http://127.0.0.1:8088/wechat/events`。
+2. 将同样的 `port`、`token`、`callback_url` 配置写入 Windows 微信版本目录的 `wx.ini`，重启微信使回调配置生效。
+3. 在仓库根目录启动（Python 3.10+）：
+
+```sh
+python callback_server.py
+```
+
+收到普通消息后回复“你好”：私聊回复原联系人，群消息回复原群；本人消息和系统通知不回复。`requirements.txt` 仅说明使用标准库，无需安装额外包。
+
+跨机运行时，将 `callback_server.py` 顶部 `WECHAT_HOST` 改为微信电脑IP；`callback_url` 改为回调服务电脑IP，端口保持8088，并确保双方网络可达。同机默认配置无需改IP。
+
+仅用于本机或可信内网回调测试。同一次运行中最多保留1024条事件标识，窗口清空或重启后不保留去重；发送失败不自动重试，接口 `ret=0` 不代表对方已收件。本地验证：`python -m unittest test_callback_server -v`。
 
 ## 文档导航
 

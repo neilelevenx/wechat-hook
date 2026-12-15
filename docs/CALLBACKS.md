@@ -97,8 +97,10 @@ message_type=3 的消息事件额外包含 image 对象，与 GET /messages/rece
 
 PNG、JPEG、GIF、BMP、WebP 可解码。WXGF 原图转码暂不支持，当前返回422/native_decode_failed；如果 dat_paths 包含已下载的 JPEG 缩略图，可明确选择 _t.dat 解码，输出仅为缩略图，不代表原图转换成功。
 
-## Python 回调与自动回复示例
+## Python 回调测试
 
-[下载与启动说明](../examples/python-callback/README.md) · [服务代码](../examples/python-callback/server.py) · [requirements.txt](../examples/python-callback/requirements.txt)
+服务与配置均在仓库根目录：[callback_server.py](../callback_server.py) · [wx.ini](../wx.ini) · [requirements.txt](../requirements.txt)。
 
-提供纯 Python 标准库服务：接收回调后先持久保存，再后台调用 `/SendTextMsg` 回复“你好”。私聊回复原联系人，群消息回复原群，通知和本人消息不触发；按 `event_id` 去重，失败或发送结果不明时不自动补发。配置 `config.ini` 与微信目录 `wx.ini` 中的回调 URL 后即可运行。
+填写 `wx.ini` 的 token，在微信版本目录设置同样的回调配置，运行 `python callback_server.py`。默认监听8088端口、路径 `/wechat/events`，通过本机30001端口回复“你好”；无需额外 `config.ini`、数据库或第三方依赖。跨机时仅修改服务代码顶部的微信主机IP及 `callback_url` 中的回调主机IP。私聊回复原联系人，群消息回复原群，系统通知和本人消息不回复。
+
+这是可信内网的回调测试示例：只保留本次运行的有限事件去重标识，重启或窗口清空后不保留，发送失败不自动重试。完整操作步骤见[仓库README](../README.md#python-回调测试)。
