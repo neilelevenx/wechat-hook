@@ -118,3 +118,19 @@ DLL不绑定硬件，换机不延长有效期；内容请求对象在新进程�
 | 缺少原SDK或版本不符 | 恢复匹配官方安装包，核对哈希；不要混入其他版本SDK |
 
 网站域名提供介绍、编译及下载；业务API位于运行微信电脑的IP和配置端口，两者不是同一服务。
+
+## 朋友圈图片、视频与封面下载
+
+登录已授权微信后直接调用列表，DLL自动准备请求环境；无需手动打开朋友圈或调用预热接口。依次从列表取得media_id、download_api、variants，再准备媒体并GET返回的download_url。参数映射、有效期与错误码见[API参考](API.md#moments-media)。
+
+可运行[Python调用示例](examples/download_moments_media.py)，支持按返回游标查找媒体，以及下载字节数、类型与SHA-256核验。仅调用HTTP接口，不包含Hook实现。
+
+```sh
+python -m pip install requests
+export WXBRIDGE_BASE_URL="http://WINDOWS_IP:30001"
+export WXBRIDGE_TOKEN="YOUR_TOKEN"
+python docs/examples/download_moments_media.py --username CONTACT_USERNAME --type video --variant original --output moment.mp4
+# 封面：variant改为thumb，output改为cover.jpg
+```
+
+username为联系人实际username，不使用微信号alias或昵称。media_id限当前进程/账号15分钟，过期、重启、切号或淘汰后重取列表。不从XML或md5猜ID。示例只保存到调用方的新文件，不覆盖已有文件。视频保留原编码，不转码。

@@ -216,6 +216,27 @@
               }
             }
           }
+        },
+        {
+          "name": "发表评论或回复",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; charset=utf-8"
+              }
+            ],
+            "url": "{{base_url}}/channels/videos/comments/create",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object_id\": \"VIDEO_ID\",\n  \"object_nonce_id\": \"NATIVE_NONCE\",\n  \"content\": \"这条视频很有意思\",\n  \"request_id\": \"comment-20261207-001\"\n}"
+            }
+          }
         }
       ]
     },
@@ -339,6 +360,48 @@
               "mode": "raw",
               "raw": "{\n  \"username\": \"CONTACT_WXID\",\n  \"object_id\": \"MOMENT_ID\",\n  \"limit\": 20\n}"
             }
+          }
+        },
+        {
+          "name": "朋友圈图片下载与解码",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"media_id\": \"MEDIA_ID_FROM_MOMENTS\", \"variant\": \"original\"}"
+            },
+            "url": "{{base_url}}/moments/images/download"
+          }
+        },
+        {
+          "name": "朋友圈图片/视频统一下载",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"media_id\":\"MEDIA_ID_FROM_MOMENTS\",\"variant\":\"original\"}"
+            },
+            "url": "{{base_url}}/moments/media/download"
           }
         }
       ]

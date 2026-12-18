@@ -30,7 +30,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 | 视频号 / Channels / Finder | 视频、作者和直播搜索；作者作品、关注流、评论与回复分页 |
 | 视频号商品信息 | 视频挂载商品链接、作者橱窗 / 店铺入口 |
 | 公众号 / Official Accounts | 订阅列表、文章列表、正文、精选评论与回复 |
-| 朋友圈 / Moments / SNS | 当前账号可见动态、评论及分页 |
+| 朋友圈 / Moments / SNS | 可见动态、评论与分页；图片、普通视频原片及封面下载 |
 | 图片与 HTTP 下载 | 支持格式的 DAT 图片解码、解码文件下载、HEAD / Range |
 
 适配版本为 **Windows 微信 4.2.1.11 x64**。消息转发、原图格式等具体边界见[可用范围](#可用范围)；完整实测记录见 [STATUS](docs/STATUS.md)。
@@ -62,9 +62,9 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 
 ## 接口总览
 
-**31 个 HTTP 接口，分为 7 类。** 下表列出每个接口的用途、返回内容与分页方式，点击路径查看参数及 curl / Python requests 示例。
+**34 个 HTTP 接口，分为 7 类。** 下表列出每个接口的用途、返回内容与分页方式，点击路径查看参数及 curl / Python requests 示例。
 
-[视频号 · 7](#视频号) · [公众号 · 4](#公众号) · [朋友圈 · 2](#朋友圈) · [消息 · 6](#消息) · [群 · 2](#群) · [搜索与添加好友 · 3](#搜索与添加好友) · [账号与诊断 · 7](#账号与诊断)
+[视频号 · 8](#视频号) · [公众号 · 4](#公众号) · [朋友圈 · 4](#朋友圈) · [消息 · 6](#消息) · [群 · 2](#群) · [搜索与添加好友 · 3](#搜索与添加好友) · [账号与诊断 · 7](#账号与诊断)
 
 内容接口在请求时自动创建所需原生对象；公众号评论必要时由程序加载文章 WebView。正常登录授权账号后即可调用，也可用 `/contexts/activate` 提前检查。
 
@@ -77,6 +77,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 | POST | [`/channels/following/videos`](docs/API.md#following) | 当前账号已关注视频号的视频流、作者及作品信息 | `last_buffer` / `session_buffer` |
 | POST | [`/channels/live`](docs/API.md#live) | 推荐直播列表、主播资料、可读取的直播播放地址 | `last_buffer` / `session_buffer` |
 | POST | [`/channels/videos/comments`](docs/API.md#video-comments) | 视频一级评论与楼中楼回复；返回作者、正文、评论 ID 和回复关系 | `last_buffer` |
+| POST | [`/channels/videos/comments/create`](docs/API.md#video-comment-create) | 为作品发表评论或回复 | request_id去重 |
 | POST | [`/channels/videos/products`](docs/API.md#products) | 指定视频挂载的商品名称、跳转链接及关联作品 ID | — |
 | POST | [`/channels/accounts/showcase-entry`](docs/API.md#showcase) | 作者主页的橱窗、店铺或商品入口信息 | —；仅入口 |
 
@@ -94,6 +95,8 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 | 方法 | 接口 | 用途与返回数据 | 分页 |
 |---|---|---|---|
 | POST | [`/moments`](docs/API.md#moments) | 联系人可见动态、原始 XML、发布时间、点赞与评论计数 | `max_id` |
+| POST | [`/moments/media/download`](docs/API.md#moments-media) | 列表media_id下载图片、普通视频及封面 | 从variants选择original/thumb |
+| POST | [`/moments/images/download`](docs/API.md#moments-images) | 统一媒体下载兼容地址 | 同上 |
 | POST | [`/moments/comments`](docs/API.md#moments-comments) | 指定动态的评论、回复关系及时间，标明原生返回数量与完整性 | `after_comment_id` |
 
 ### 消息
@@ -104,7 +107,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 | POST | [`/SendTextMsg`](docs/API.md#send-text) | 向联系人、群或文件传输助手发送文本 | 返回提交结果；可读消息记录核对 |
 | POST | [`/SendImgMsg`](docs/API.md#send-image) | 发送 Windows 本地图片文件 | 返回提交结果；可读消息记录核对 |
 | POST | [`/Decode_Pic`](docs/API.md#decode) | 将当前账号可解码的 DAT 保存为图片，返回文件路径、类型及下载地址 | PNG / JPEG / GIF / BMP / WebP；WXGF 暂不支持 |
-| GET | [`/media/files/{file_id}`](docs/API.md#media-download) | 下载已成功解码的图片二进制 | 支持 `HEAD` / `Range` |
+| GET | [`/media/files/{file_id}`](docs/API.md#media-download) | 下载图片或朋友圈视频二进制 | 支持 `HEAD` / `Range` |
 | POST | [`/ForwardXMLMsg`](docs/API.md#forward-xml) | 预留 XML 消息转发入口 | **未适配，HTTP 501** |
 
 消息接收同时支持 **Webhook**，在 `wx.ini` 中配置 `callback_url` 即可。文本、图片及视频消息保留原始内容；视频类型 43/62 解析时长、大小及可取得的尺寸信息。持久记录按账号、会话和消息 ID 合并回调与数据库记录。
@@ -142,11 +145,11 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 
 - 消息历史来自本机已有数据库及后续持久记录；不补拉尚未同步到本机的云端历史。首次回填未完成时返回 `503/message_history_initializing`。
 - 内容和评论以当前微信账号权限及原生返回为准；未发布动态或没有评论时，列表可能为空。
-- 视频消息已支持记录与元数据解析，**视频文件下载尚未实现**。
+- 普通朋友圈视频原片与封面已支持下载；聊天视频仍仅支持记录及元数据解析。
 - 图片支持 PNG、JPEG、GIF、BMP、WebP；**WXGF 原图转码暂不支持，返回 422**。如明确选择 JPEG 缩略图，下载结果仅为缩略图。
 - **XML 转发暂不可用，返回 501**；橱窗接口只提供入口信息，不提供完整商品库存或 SKU。
 
-[查看 2026-12-06 逐项实测范围](docs/STATUS.md) · [查看全部参数与错误码](docs/API.md)
+[查看最新逐项实测范围](docs/STATUS.md) · [查看全部参数与错误码](docs/API.md)
 
 ## 快速开始
 
@@ -221,7 +224,7 @@ python callback_server.py
 
 **支持其他微信版本、macOS 或 Linux 吗？** 当前原生 DLL 仅适配 Windows 微信 4.2.1.11 x64。其他系统可作为 HTTP 调用端，微信客户端仍运行在 Windows；其他版本需要另行适配。
 
-**转发和视频下载能用吗？** XML 转发当前返回 501，视频文件下载未实现；视频消息可保存记录并解析元数据。WXGF 原图转码暂不支持，解码后的缩略图仍然只是缩略图。
+**转发和视频下载能用吗？** XML 转发当前返回 501；普通朋友圈视频原片与封面支持下载，聊天视频仍仅保存记录及解析元数据。WXGF 原图转码暂不支持，解码后的缩略图仍然只是缩略图。
 
 **试用和正式授权如何计费？** 每个 wxid 固定七天试用，重复编译沿用原有效期；正式授权为 299 元 / 账号 / 365 天。功能不可用时按未使用天数退款，详见[购买与退款](docs/PURCHASE.md)。
 
@@ -231,7 +234,7 @@ python callback_server.py
 
 | 文档 | 内容 |
 |---|---|
-| [API 参考](docs/API.md) | 31 个接口、七类功能、参数、返回数据、curl / requests |
+| [API 参考](docs/API.md) | 34 个接口、七类功能、参数、返回数据、curl / requests |
 | [安装与使用](docs/USAGE.md) | 查找 wxid、部署、局域网访问、换机和排障 |
 | [消息回调](docs/配置与消息回调.md) | 配置、字段、重试、图片与视频、持久记录 |
 | [授权与七天试用](docs/AUTHORIZATION.md) | 账号授权、重复编译、串行队列与固定有效期 |
@@ -252,3 +255,7 @@ python callback_server.py
 <a href="docs/assets/qq-group-qr.jpg"><img src="docs/assets/qq-group-qr.jpg" width="260" alt="wechat-hook QQ 群聊二维码"></a>
 
 本仓库发布产品文档与脱敏格式示例，源码、账号专属 DLL、授权数据库、凭据和私有消息记录不在发布范围内。
+
+## 朋友圈媒体调用
+
+登录授权后直接调用，无需人工打开朋友圈。先取列表返回的media_id、download_api、variants，再准备媒体并下载返回的download_url。见[参数来源与示例](docs/API.md#moments-media)及[可运行调用程序](docs/examples/download_moments_media.py)。

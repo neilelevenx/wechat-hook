@@ -80,7 +80,7 @@ print(response.json())
 | WeChat Channels / Finder | Search videos, creators and live streams; paginate creator posts, following feeds and comments |
 | Channels product information | Retrieve attached product links and creator showcase entry points |
 | Official Accounts | List subscriptions; retrieve articles, article bodies, selected comments and replies |
-| Moments / SNS | Read visible posts and comments with pagination |
+| Moments / SNS | Visible posts/comments; images, ordinary Moments videos and covers |
 | Image handling | Decode supported DAT images and download decoded files over HTTP with `HEAD` / `Range` |
 
 Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflow, CRM integration, group-message notification tool or a dashboard for content visible to your account. AI chatbot logic runs in your own application: WXBridge supplies messages and API calls, and does not bundle an LLM service or a dedicated SDK for every language.
@@ -89,7 +89,7 @@ Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflo
 
 ### API routes
 
-**31 documented routes across seven categories**, including the reserved XML forwarding route that currently returns HTTP 501. Follow each link for parameters, pagination and curl / Python examples.
+**34 documented routes across seven categories**, including the reserved XML forwarding route that currently returns HTTP 501. Follow each link for parameters, pagination and curl / Python examples.
 
 | Category | Method and route | Data / pagination |
 |---|---|---|
@@ -98,6 +98,7 @@ Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflo
 | Channels | [POST `/channels/following/videos`](docs/API.md#following) | Following feed; `last_buffer` / `session_buffer` |
 | Channels | [POST `/channels/live`](docs/API.md#live) | Recommended live streams; `last_buffer` / `session_buffer` |
 | Channels | [POST `/channels/videos/comments`](docs/API.md#video-comments) | Comments and replies; `last_buffer` |
+| Channels | [POST `/channels/videos/comments/create`](docs/API.md#video-comment-create) | Submit comment/reply; persistent request_id deduplication |
 | Channels | [POST `/channels/videos/products`](docs/API.md#products) | Product links attached to a video |
 | Channels | [POST `/channels/accounts/showcase-entry`](docs/API.md#showcase) | Creator showcase / shop entry points |
 | Official Accounts | [GET `/official-accounts`](docs/API.md#official-accounts) | Local subscriptions; `offset` / `limit` |
@@ -105,12 +106,14 @@ Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflo
 | Official Accounts | [POST `/official-accounts/articles/detail`](docs/API.md#article-detail) | Article body and metadata |
 | Official Accounts | [POST `/official-accounts/articles/comments`](docs/API.md#article-comments) | Selected comments and replies; `offset` / `buffer` |
 | Moments | [POST `/moments`](docs/API.md#moments) | Visible posts, XML and counts; `max_id` |
+| Moments | [POST `/moments/media/download`](docs/API.md#moments-media) | Images, ordinary videos and covers; returned media_id and variants |
+| Moments | [POST `/moments/images/download`](docs/API.md#moments-images) | Compatibility alias of unified media downloader |
 | Moments | [POST `/moments/comments`](docs/API.md#moments-comments) | Comments and reply relations; `after_comment_id` |
 | Messages | [GET `/messages/recent`](docs/API.md#recent) | Local chat records; `before_local_id` or `after_local_id` |
 | Messages | [POST `/SendTextMsg`](docs/API.md#send-text) | Submit a text message |
 | Messages | [POST `/SendImgMsg`](docs/API.md#send-image) | Submit a local Windows image |
 | Messages | [POST `/Decode_Pic`](docs/API.md#decode) | Decode a supported account-local DAT image |
-| Messages | [GET `/media/files/{file_id}`](docs/API.md#media-download) | Download a decoded image; `HEAD` / `Range` |
+| Messages | [GET `/media/files/{file_id}`](docs/API.md#media-download) | Download an image or Moments video; `HEAD` / `Range` |
 | Messages | [POST `/ForwardXMLMsg`](docs/API.md#forward-xml) | **Not adapted; HTTP 501** |
 | Groups | [GET `/groups`](docs/API.md#groups) | Locally known groups |
 | Groups | [GET `/groups/{chatroom_id}/members`](docs/API.md#members) | Local group-member snapshots |
@@ -170,7 +173,7 @@ For separate computers, change `WECHAT_HOST` in the script to the WeChat compute
 - History comes from the current account's local database and subsequent persistent records. It does not fetch cloud history that has not synchronized locally. Initial backfill may return `503/message_history_initializing`.
 - `before_local_id` pages backward and `after_local_id` reads newer records; they are mutually exclusive. Records are merged by account, conversation and message ID in the account-local `wxbridge-history/messages.sqlite3`.
 - Access to content follows the logged-in account's permissions and native responses. A successful HTTP status or an empty list does not prove that every feature is available.
-- **XML forwarding returns HTTP 501. WXGF original-image conversion returns 422 and is not supported. Video-file download is not implemented.** Video metadata is available; a decoded JPEG thumbnail remains a thumbnail.
+- **XML forwarding returns HTTP 501. WXGF original-image conversion returns 422 and is not supported. Ordinary Moments video and cover download is supported; chat video-file download remains unavailable.** Video metadata is available; a decoded JPEG thumbnail remains a thumbnail.
 - Supported decoded image formats include PNG, JPEG, GIF, BMP and WebP. Showcase routes return entry-point information, not a full product inventory or SKU catalog.
 - Friend-request submission does not mean the recipient accepted it. Use contact state and subsequent messages to confirm.
 - Read the [dated verification results](docs/STATUS.md) for the exact tested scope. Previously tested behavior does not imply a fresh live verification today.
@@ -193,7 +196,7 @@ For separate computers, change `WECHAT_HOST` in the script to the WeChat compute
 
 | Resource | Contents |
 |---|---|
-| [API reference](docs/API.md) | All 31 published routes, parameters, errors and curl / Python examples |
+| [API reference](docs/API.md) | All 34 published routes, parameters, errors and curl / Python examples |
 | [Installation and usage](docs/USAGE.md) | Deployment, wxid, LAN access and troubleshooting |
 | [Callback guide](docs/配置与消息回调.md) | Configuration, fields, retries, images and video metadata |
 | [Verification status](docs/STATUS.md) | Tested scope and unavailable features |
@@ -207,3 +210,7 @@ Thanks to the [LINUX DO](https://linux.do) community, where WXBridge was first i
 **Related terms:** WeChat API, Weixin API, WeChat Hook, Windows WeChat automation, WeChat bot, message Webhook, chat history API, WeChat Channels / Finder, Official Accounts, Moments / SNS, HTTP API, Python integration.
 
 [简体中文](README.md)
+
+### Moments media downloads
+
+After login and license validation, call the list API directly; no manual Moments page or context activation is required. Read media_id, download_api and variants from the returned media object, then GET the prepared download_url with the same Bearer token. IDs expire after 15 minutes and belong to the current process/account. See the [parameter mapping](docs/API.md#moments-media) and [runnable HTTP caller](docs/examples/download_moments_media.py).

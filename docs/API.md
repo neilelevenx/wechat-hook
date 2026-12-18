@@ -1,6 +1,6 @@
 # WXBridge API 参考
 
-服务监听：`0.0.0.0:30001`；局域网通过运行机器的实际IP访问。示例统一使用`$BASE_URL`，网页会自动采用当前访问地址。以下只介绍当前 DLL 已注册的 **31 个接口**。适配 Windows 微信 4.2.1.11 x64。直接访问 `/docs` 可搜索接口、复制curl；完整返回单独链接查看。
+服务监听：`0.0.0.0:30001`；局域网通过运行机器的实际IP访问。示例统一使用`$BASE_URL`，网页会自动采用当前访问地址。以下只介绍当前 DLL 已注册的 **34 个接口**。适配 Windows 微信 4.2.1.11 x64。直接访问 `/docs` 可搜索接口、复制curl；完整返回单独链接查看。
 
 ## 账号与有效期授权
 
@@ -10,7 +10,7 @@ GET/HEAD /health、/docs及其静态文档免HTTP鉴权；其他路径先检查H
 
 /health无需token，返回200并显示license.authorized、status、licensed_wxid、expires_at_unix、remaining_seconds、remaining_days、remaining_days_ceil。账号尚未就绪或授权无效时只返回授权诊断，不返回pid、contexts、联系人、会话等业务状态。授权失败时仍可直接查看/docs及公开静态文档；业务数据不会公开。
 
-license.account_readiness用于定位账号识别：contact_snapshot_not_ready表示尚未取得当前账号联系人快照；self_identity_not_found表示本人记录和严格账号目录标识均不可识别；ready表示身份已识别。新安装缺少本人联系人记录时，使用微信实际活动的contact.db连接路径中的wxid；不扫描历史目录、不采用请求参数或授权wxid代替实际账号。
+license.account_readiness用于定位账号识别：contact_snapshot_not_ready表示尚未观察到可用于识别身份的当前账号联系人数据库；self_identity_not_found表示本人记录和严格账号目录标识均不可识别；ready表示身份已识别。新安装缺少本人联系人记录时，使用微信实际活动的contact.db连接路径中的wxid；不扫描历史目录、不采用请求参数或授权wxid代替实际账号。
 
 状态：active、account_not_ready、account_mismatch、not_yet_valid、expired、invalid_signature、invalid_license、license_missing、clock_rollback、clock_state_unavailable、license_check_failed、invalid_artifact。账号/到期字段的修改会导致验签失败。请保持 Windows 系统时间准确。
 
@@ -56,6 +56,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" "$BASE_URL/health"
 | POST | `/channels/following/videos` | 可用 | 已关注视频流，last_buffer分页 | [查看](#following) |
 | POST | `/channels/live` | 可用 | 推荐直播列表，last_buffer/session_buffer分页 | [查看](#live) |
 | POST | `/channels/videos/comments` | 可用 | 一级评论、楼中楼，原生last_buffer分页 | [查看](#video-comments) |
+| POST | `/channels/videos/comments/create` | 可用 | 发表评论或回复，持久 request_id 去重 | [查看](#video-comment-create) |
 | POST | `/channels/videos/products` | 可用 | 指定作品挂载商品，自动创建原生请求 | [查看](#products) |
 | POST | `/channels/accounts/showcase-entry` | 可用 | 橱窗入口信息，不是商品库存列表 | [查看](#showcase) |
 
@@ -73,18 +74,20 @@ curl -sS -H "Authorization: Bearer $TOKEN" "$BASE_URL/health"
 | 方法 | 路径 | 状态 | 能力与前提 | 详情 |
 |---|---|---|---|---|
 | POST | `/moments` | 可用 | 指定联系人实时朋友圈，max_id分页 | [查看](#moments) |
+| POST | `/moments/media/download` | 可用 | 按列表media_id下载图片、视频及封面 | [查看](#moments-media) |
+| POST | `/moments/images/download` | 兼容地址 | 与统一媒体下载共用处理器 | [查看](#moments-images) |
 | POST | `/moments/comments` | 可用 | 实时动态内评论，明确完整性，after_comment_id分页 | [查看](#moments-comments) |
 
 ### 消息
 
 | 方法 | 路径 | 状态 | 能力与前提 | 详情 |
 |---|---|---|---|---|
-| GET | `/messages/recent` | 可用 | 本机持久消息，自动回填，支持历史与新增分页 | [查看](#recent) |
+| GET | `/messages/recent` | 可用 | 任意指定本地会话，需相应数据库活动 | [查看](#recent) |
 | POST | `/SendTextMsg` | 可用 | 文本发送；没有持久幂等 | [查看](#send-text) |
 | POST | `/SendImgMsg` | 可用 | Windows本地图片发送 | [查看](#send-image) |
 | POST | `/ForwardXMLMsg` | 未适配，HTTP501 | XML消息转发不可用 | [查看](#forward-xml) |
 | POST | `/Decode_Pic` | 可用 | 当前账号原图及缩略图 | [查看](#decode) |
-| GET | `/media/files/{file_id}` | 可用 | 下载解码图片，支持 HEAD / Range | [查看](#media-download) |
+| GET | `/media/files/{file_id}` | 可用 | 下载图片或视频，支持 HEAD / Range | [查看](#media-download) |
 
 ### 群
 
@@ -107,7 +110,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" "$BASE_URL/health"
 |---|---|---|---|---|
 | POST | `/contexts/activate` | 可用 | 自动预热、实际读取验证、随机异步只读配置 | [查看](#context-activate) |
 | GET | `/health` | 可用 | 服务进程、缓存、回调和异步读取计数 | [查看](#health) |
-| GET | `/account` | 可用 | 当前登录账号，需联系人快照 | [查看](#account) |
+| GET | `/account` | 可用 | 当前账号身份，与联系人/成员列表初始化分别就绪 | [查看](#account) |
 | POST | `/GetSelfProfile` | 可用 | 当前本人资料，与/account同一来源 | [查看](#self-profile) |
 | GET | `/native/db-status` | 可用 | 数据库快照、账号代次、错误数 | [查看](#db-status) |
 | POST | `/native/channel-selftest` | 可用 | 原生JSON与回调自检，无需业务页面 | [查看](#selftest) |
@@ -140,7 +143,7 @@ CONTACT_OR_GROUP_ID、CONVERSATION、CHATROOM_ID、FINDER_USERNAME@finder等是�
 - 未说明的Query/Body 字段通常被忽略，不会自动生效。字段默认值、实际校验和业务使用要求在下表分别说明。
 - 本地快照返回 `remote_freshness_verified=false`，不代表已向服务端强制刷新。账号变化后旧缓存会清理；`account_generation`只在当前进程内有意义。
 - 视频号、公众号和朋友圈接口在请求时自动创建原生请求环境，调用方无需手动预热。公众号评论首次需要 Web 会话时，DLL 自动加载文章并等待正式评论请求；无需人工点击。也可调用 /contexts/activate 预热和诊断。账号变化、重启后重新生成，不复用旧账号对象。
-- 原生H5最多4个未决调用，等待20秒。超时后回调仍可能由微信持有，不能立即强制释放。消息查询直接读取本地持久库；首次回填尚未完成时返回 message_history_initializing。
+- 原生H5最多4个未决调用，等待20秒。超时后回调仍可能由微信持有，不能立即强制释放。数据库消息查询最多等待12秒。
 
 通用错误通常为 `{"error":"具体说明"}`。健康和读取接口的200表示HTTP处理返回，原生业务还需核对协议返回码。文本、图片、XML、解码接口保留自己的ret格式，见对应章节。
 
@@ -408,6 +411,51 @@ response = requests.post(
 response.raise_for_status()
 # HTTP 200 后仍应核对接口返回的原生业务状态码。
 print(response.json())
+```
+
+<a id="video-comment-create"></a>
+### POST /channels/videos/comments/create
+
+**分类：** 视频号
+
+**接口用途：** 使用当前登录账号为指定视频发表评论，或回复已有评论；通过微信原生 pc_findercomment（4062）提交，缺少调用对象时自动创建。
+
+**返回数据：** 首次成功 HTTP 201，返回服务器生成的字符串 comment_id、state=created、server_confirmed=true、request_id，以及原生 data/response。相同请求重复调用返回 HTTP 200、duplicate=true，复用原结果并且不补发。server_confirmed 表示服务器确认创建，展示结果可再调用评论读取接口核对。
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|---|
+| object_id | Body | string | 是 | 无 | 原生作品对象的非零64位视频ID，禁止使用浮点数 |
+| object_nonce_id | Body | string | 是 | 无 | 同一作品对象中的 object_nonce_id，不能混用其他视频 |
+| content | Body | string | 是 | 无 | 普通评论正文，1..2000 UTF-8字节，不能全为空白或含NUL |
+| request_id | Body | string | 是 | 无 | 同账号内唯一，1..100位字母、数字、点、横线或下划线；重试必须沿用原ID和原参数 |
+| reply_comment_id | Body | string | 否 | 空 | 被回复评论ID；与root_comment_id同时传入 |
+| root_comment_id | Body | string | 否 | 空 | 顶层父评论ID；回复顶层评论时与reply_comment_id相同 |
+| reply_username | Body | string | 否 | 空 | 被回复评论作者username，来自评论读取结果 |
+
+object_id、object_nonce_id 从作者作品或关注列表的原生作品对象获取。评论发送人取当前登录账号，不接收可伪造身份的username参数。普通评论不需要传回复参数；回复楼中楼时root_comment_id仍指向顶层父评论。微信权限、评论关闭及频率限制以原生返回为准。
+
+request_id在账号之间隔离，结果记录位于DLL旁的wxbridge-comment-requests目录，进程重启后仍然有效。同ID修改正文、视频或回复目标返回409 comment_request_id_conflict。若调用超时或结果未知，返回state=outcome_unknown、retryable=false；相同ID继续阻止发送，应先读取评论核对，不能换一个ID盲目补发。原生ret=-24映射HTTP429，并返回ret/native_message。自动相关行为始终只读，不会自动发表评论。
+
+```sh
+curl -sS "$BASE_URL/channels/videos/comments/create" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json; charset=utf-8' --data-raw '{"object_id":"VIDEO_ID","object_nonce_id":"NATIVE_NONCE","content":"这条视频很有意思","request_id":"comment-20261207-001"}'
+```
+
+**Python requests 示例：**
+
+```python
+import os
+import requests
+
+base_url = os.environ.get("WXBRIDGE_BASE_URL", "$BASE_URL")
+headers = {"Authorization": f"Bearer {os.environ['WXBRIDGE_TOKEN']}"}
+# 为一次新评论生成并保存唯一ID；超时重试时复用同一payload，不能更换request_id。
+payload = {"object_id": "VIDEO_ID", "object_nonce_id": "NATIVE_NONCE",
+           "content": "这条视频很有意思", "request_id": os.environ["WXBRIDGE_REQUEST_ID"]}
+# 回复时另加 reply_comment_id、root_comment_id，可选 reply_username。
+response = requests.post(f"{base_url}/channels/videos/comments/create",
+                         headers=headers, json=payload, timeout=30)
+print(response.status_code, response.json())
+response.raise_for_status()
 ```
 
 <a id="products"></a>
@@ -734,10 +782,10 @@ print(response.json())
 
 | 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|---|
-| username | Body | string | 是 | 无 | 当前可见联系人的wxid |
+| username | Body | string | 是 | 无 | 联系人接口返回的实际username；不使用昵称或微信号alias |
 | max_id | Body | string | 否 | "0" | 后页原样使用pagination.next_max_id；以空页结束 |
 
-Body：username（本人或联系人 wxid，必填），max_id（字符串，默认"0"）。缺少原生任务对象时，服务自动准备请求环境，无需先打开朋友圈。返回data动态列表、完整content_xml、评论及计数；pagination.next_max_id用于下一页。以空页确认结束；has_more为当前非空页的保守判断。每次调用实时请求微信服务，受微信原有可见范围限制。 自身相册没有动态时返回 HTTP 200、data=[]、pagination.has_more=false；微信空相册业务码保留为 native_ret=207。其他业务拒绝返回 422 并保留 native_ret，限流返回 429，服务未就绪或传输失败返回 503。meta.network_request_executed=true、cached_response=false；不读取旧朋友圈SQLite快照冒充实时。
+Body：username（本人或联系人 wxid，必填），max_id（字符串，默认"0"）。缺少原生任务对象时，服务自动准备请求环境，无需先打开朋友圈。返回data动态列表、完整content_xml、评论及计数；data[].images包含图片，data[].videos包含普通视频，data[].media合并全部媒体；使用返回的media_id、download_api、variants下载正文或封面；pagination.next_max_id用于下一页。以空页确认结束；has_more为当前非空页的保守判断。每次调用实时请求微信服务，受微信原有可见范围限制。 自身相册没有动态时返回 HTTP 200、data=[]、pagination.has_more=false；微信空相册业务码保留为 native_ret=207。其他业务拒绝返回 422 并保留 native_ret，限流返回 429，服务未就绪或传输失败返回 503。meta.network_request_executed=true、cached_response=false；不读取旧朋友圈SQLite快照冒充实时。
 
 ```sh
 curl -sS "$BASE_URL/moments" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-raw '{"username":"CONTACT_WXID","max_id":"0"}'
@@ -764,6 +812,142 @@ response.raise_for_status()
 # HTTP 200 后仍应核对接口返回的原生业务状态码。
 print(response.json())
 ```
+
+<a id="moments-images"></a>
+### POST /moments/images/download
+
+**分类：** 朋友圈
+
+**接口用途：** 下载并解码最近查询的朋友圈图片，保存到当前账号的 Windows 数据目录，再提供带认证的文件下载地址。
+
+**返回数据：** ret、output_path、output_bytes、content_type、file_id、download_url、decrypted、decryption。返回 JPEG/PNG 等实际文件，不将加密字节伪装成 JPG。
+
+先调用 POST /moments，从 data[].images[] 取 media_id。图片列在 images，视频列在 videos，全部资源列在 media；同一下载器也支持视频和封面，推荐使用 /moments/media/download。media_id 在当前微信进程、当前账号内有效15分钟；切换账号、重启、缓存淘汰后需重新查询。不接受任意 URL 或调用方传入密钥。
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|---|
+| media_id | Body | string | 是 | 无 | 最近 /moments 返回的图片标识 |
+| variant | Body | string | 否 | original | original 原图/视频，thumb 缩略图/视频封面 |
+
+**curl 请求：**
+
+```sh
+curl -sS "$BASE_URL/moments/images/download" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data-raw '{"media_id":"MEDIA_ID_FROM_MOMENTS","variant":"original"}'
+```
+
+**Python requests 示例：**
+
+```python
+import os
+import requests
+base_url = os.environ['WXBRIDGE_BASE_URL']
+headers = {'Authorization': 'Bearer ' + os.environ['WXBRIDGE_TOKEN']}
+page = requests.post(base_url + '/moments', headers=headers,
+                     json={'username':'CONTACT_USERNAME','max_id':'0'}, timeout=40)
+page.raise_for_status()
+media = next(image for row in page.json()['data'] for image in row['images'])
+r = requests.post(base_url + '/moments/images/download', headers=headers,
+                  json={'media_id':media['media_id'],'variant':'original'}, timeout=45)
+r.raise_for_status()
+image = requests.get(base_url + r.json()['download_url'], headers=headers, timeout=30)
+image.raise_for_status()
+with open('moment.jpg', 'wb') as f:
+    f.write(image.content)
+```
+
+output_path 是运行 DLL 的 Windows 机器上的保存位置；远程调用方通过 download_url 下载到自己机器。图片固定保存在当前账号 wxbridge-media/moments 下，不接受自定义路径。图片最多32MiB、视频最多128MiB；视频下载读阶段最长120秒，同一进程仅一个媒体下载在途，忙时429。media_id无效/过期404，解码或上游下载失败422。
+
+
+
+<a id="moments-media"></a>
+### POST /moments/media/download
+
+**分类：** 朋友圈
+
+**接口用途：** 统一下载朋友圈普通图片、视频正文及视频封面，自动处理当前账号可见媒体的下载凭据与解码。
+
+**返回数据：** ret、media_type、content_type、output_path、output_bytes、download_url、decrypted、decryption、encrypted_prefix_bytes；视频返回 video/mp4 与 .mp4 文件，封面返回实际图片类型。
+
+登录已授权账号后可直接调用 /moments，再下载其返回的媒体。无需预先调用 /contexts/activate、手动打开朋友圈或运行研究工具。DLL自动准备原生请求对象。media_id仍必须来自列表，不能省略列表直接猜ID。
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 获取方式与说明 |
+|---|---|---|---|---|---|
+| media_id | Body | string | 是 | 无 | /moments 的 data[].media[].media_id；或images[]/videos[]中的同一标识 |
+| variant | Body | string | 否 | original | 从该媒体variants数组选择；original为正文，thumb为图片缩略图/视频封面 |
+
+**列表返回字段与后续调用的对应关系：**
+
+| 返回位置 | 用途 |
+|---|---|
+| data[].id | 动态ID；不作为media_id传入 |
+| data[].username | 发布者实际username；不使用昵称或alias代替 |
+| data[].media[] | 图片与普通视频统一数组；images/videos为各自子集 |
+| media[].media_id | 原样传给下载接口；不用原生XML media id或md5 |
+| media[].media_type | image或video；按目标类型选择媒体 |
+| media[].download_api | 相对下载接口路径，当前为/moments/media/download |
+| media[].variants | 可选original/thumb；不要请求未返回的变体 |
+| media[].requires_decryption | 是否含解密元数据；DLL自动处理，无需调用方传入 |
+| pagination.next_max_id | 后页原样传给max_id；使用字符串，不转浮点数 |
+
+字段结构示意如下。标识为占位符，必须使用实际返回值：
+
+```json
+{"data":[{"id":"MOMENT_ID","username":"CONTACT_USERNAME","media":[{"media_id":"MEDIA_ID_FROM_THIS_RESPONSE","media_type":"video","download_api":"/moments/media/download","variants":["original","thumb"],"requires_decryption":true}],"videos":[{"media_id":"MEDIA_ID_FROM_THIS_RESPONSE","media_type":"video","download_api":"/moments/media/download","variants":["original","thumb"],"requires_decryption":true}],"images":[]}],"pagination":{"has_more":true,"next_max_id":"NEXT_MAX_ID"}}
+```
+
+标识限当前进程和账号15分钟，最多缓存512项；重启、切号、过期或淘汰后重取列表。原 /moments/images/download 为同一下载器兼容地址。视频仅解密加密前128KiB，封面按实际图片类型保存。
+
+**curl 请求：**
+
+```sh
+curl -sS "$BASE_URL/moments/media/download" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data-raw '{"media_id":"MEDIA_ID_FROM_MOMENTS_RESPONSE","variant":"original"}'
+```
+
+curl中的media_id必须取自上一步列表返回；variant只可选择该对象variants中的值。下面Python示例直接使用列表返回的下载路径和参数。
+
+**Python requests 示例：**
+
+```python
+import os
+from pathlib import Path
+import requests
+base_url = os.environ['WXBRIDGE_BASE_URL'].rstrip('/')
+headers = {'Authorization': 'Bearer ' + os.environ['WXBRIDGE_TOKEN']}
+page = requests.post(base_url + '/moments', headers=headers,
+                     json={'username':os.environ['WXBRIDGE_CONTACT_USERNAME'],'max_id':'0'}, timeout=40)
+page.raise_for_status()
+videos = [media for row in page.json()['data'] for media in row['media']
+          if media['media_type'] == 'video' and 'original' in media['variants']]
+if not videos:
+    raise RuntimeError('本页无视频；用pagination.next_max_id继续查找，或选择image类型')
+media = videos[0]
+variant = next(value for value in media['variants'] if value == 'original')
+r = requests.post(base_url + media['download_api'], headers=headers,
+                  json={'media_id':media['media_id'],'variant':variant}, timeout=150)
+r.raise_for_status()
+result = r.json()
+if result['ret'] != 0 or result['media_type'] != 'video' or result['content_type'] != 'video/mp4':
+    raise RuntimeError('未取得视频正文')
+with requests.get(base_url + result['download_url'], headers=headers, stream=True, timeout=60) as f:
+    f.raise_for_status()
+    with open('moment.mp4','wb') as output:
+        for chunk in f.iter_content(65536):
+            output.write(chunk)
+if Path('moment.mp4').stat().st_size != result['output_bytes']:
+    raise RuntimeError('文件未完整下载')
+```
+
+封面从同一视频variants选择thumb；image类型的original下载原图，thumb下载缩略图。示例只查第一页，不保证每页都有视频；继续使用返回游标，空列表正常结束。可执行调用示例支持自动翻页及文件完整性检查，见GitHub文档目录examples/download_moments_media.py。
+
+HTTP200返回ret=0、media_type、content_type、output_path、output_bytes、download_url、file_id、variant、object_id、username、account_generation、source、decrypted、decryption、encrypted_prefix_bytes。output_path属于DLL运行的Windows机器，远程调用方携带同一Bearer头GET download_url，支持HEAD/Range。保留原始编码，不做转码。
+
+图片上限32MiB，视频上限128MiB；视频读取阶段最长120秒，建议准备请求超时150秒。401为Token无效，403为账号/时间授权无效，400为参数错误，404需重取列表，429为另一个下载正在进行，422为上游下载、密钥或媒体校验失败。仅接受media_id与可选variant，不接受URL、key、src_path或dst_path。文件下载使用返回的download_url。
+
+已验证普通朋友圈type=6视频与封面；视频号转发/分享卡片不在本次已验证范围。无需人工预热不代表网络、内容权限或上游媒体过期不会产生错误。
 
 <a id="moments-comments"></a>
 ### POST /moments/comments
@@ -829,7 +1013,7 @@ print(response.json())
 | before_local_id | Query | 非负十进制整数字符串 | 否 | 0 | 获取本地 ID 小于此值的历史，按 ID 倒序。下一页传 pagination.next_before_local_id |
 | refresh | Query | string | 否 | 空 | 兼容参数；每次直接读取持久消息库，无需等待微信再次产生消息 |
 
-消息到达时记录回调数据，微信本地数据库活动时补入已有历史和本人发送的记录。服务端 ID 与本地 ID 用于合并重复记录及更新发送状态。记录保存在当前账号数据目录的 wxbridge-history/messages.sqlite3，重启后保留，按账号隔离；此接口不从云端补拉未同步到本机的历史，也不自动删除已保存记录。
+消息到达时记录回调数据；调用本接口后登记该会话的历史回填需求，在微信原生消息数据库后续活动时按会话逐批补入已有历史和本人发送记录。每轮最多处理128条消息，不在登录阶段全量扫描所有会话。已有持久记录可立即读取，首次回填进度依赖原生数据库活动，HTTP调用不跨线程直接使用微信数据库连接。服务端 ID 与本地 ID 用于合并重复记录及更新发送状态。记录保存在当前账号数据目录的 wxbridge-history/messages.sqlite3，重启后保留，按账号隔离；此接口不从云端补拉未同步到本机的历史，也不自动删除已保存记录。
 
 成功返回 data、conversation、account_directory、account_generation、source、persistent=true、remote_freshness_verified=false、history_complete、local_history_available、pagination。默认按 local_id 倒序返回最近消息；after_local_id 按 ID 升序返回新增记录。历史未补齐且无可返回记录时返回 503/message_history_initializing，不能将它当作没有消息。
 
@@ -1086,7 +1270,7 @@ print(response.json())
 
 | 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|---|
-| file_id | Path | string | 是 | 无 | Decode_Pic返回的32位小写十六进制标识，不接受本地路径 |
+| file_id | Path | string | 是 | 无 | Decode_Pic或朋友圈媒体下载返回的32位小写十六进制标识，不接受本地路径 |
 
 Authorization: Bearer 与账号授权校验均有效。download_url为相对DLL服务地址；不要拼接产品官网。标识仅当前微信进程和当前账号代次有效，最多保留最近256个解码登记；重启、切号或登记被淘汰后重新调用Decode_Pic取得新URL。过期/切号会停止在途传输。接口不删除本地解码文件，调用方按需清理。指定dst_path后若文件已存在，重新解码可省略dst_path生成新文件。
 
@@ -1271,7 +1455,7 @@ print(response.json())
 
 **接口用途：** 使用当前账号刚刚取得的搜索结果，调用微信原生验证流程发送一次好友申请。
 
-**返回数据：** 成功返回 state=request_sent、accepted=false、ret=0、native_workflow_success=true、native_result_code、申请语句和待确认备注；表示原生申请流程已成功，对方通过仍需观察真实回调。
+**返回数据：** 每次调用返回新的 attempt_id、当前验证语句及原生结果，不读取旧申请记录。微信接受时 HTTP202、state=request_sent、ret=0、server_accepted=true、request_dispatched=true、duplicate=false；delivery_confirmed=false、accepted=false 表示尚未确认对端收件或通过。
 
 | 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|---|
@@ -1279,9 +1463,9 @@ print(response.json())
 | message | Body | string | 是 | 无 | 好友验证申请语句，1..256 UTF-8 字节 |
 | remark | Body | string | 否 | 空 | 待确认申请记录中的备注，最多 128 UTF-8 字节；不保证通过后同步为正式联系人备注 |
 
-原生成功返回 HTTP 202，state=request_sent、ret=0、accepted=false。相同账号、搜索方式和关键词已有尝试记录时返回 409/friend_request_already_attempted 并带上已有结果，避免因 HTTP 超时重发。原生操作过于频繁（ret=-24）返回 429，其他原生拒绝返回 422；请求体或搜索结果无效返回 400，账号变化或原生执行异常返回 503。任何 outcome_unknown 或超时都不自动补发。
+每次显式调用都会重新执行原生好友申请：同一个有效 search_result_id 可再次提交，重新搜索同一账号后也会重新申请。接口不再按账号、关键词、正文或 request_id 去重，不读取旧 wxbridge-friend-requests 文件。attempt_id 由服务端为本次调用新生成，只用于区分尝试。微信接受返回 HTTP202；微信操作过于频繁（ret=-24）仍返回429，其他原生拒绝422；参数或搜索结果无效400，原生异常或结果未知503。服务端不自动重试；调用方再次提交就是一次新的申请。
 
-申请结果以 state、ret 和 native_workflow_success 判断。native_result_code 为兼容诊断字段，成功时可能为 -1；不要单独用它判断失败。微信限流返回 HTTP 429、ret=-24 和 native_message。
+申请结果以 state、ret 和 native_workflow_success 判断。native_result_code 为兼容诊断字段，成功时可能为 -1；不要单独用它判断失败。微信限流返回 HTTP429、ret=-24 和 native_message。search_keyword/search_type 用于核对申请绑定的搜索对象；正常原生返回的 request_dispatched=true、result_source=native_workflow 表示本次实际调用了原生工作流。server_accepted 只表示微信服务端接受申请，不等于对端收到通知或已成为好友。
 
 通过 wx.ini 的 callback_url 接收消息事件。对方通过申请后，客户端可能收到 type=10000 的 notification.received 和 type=1 的 message.received，后者内容为“我通过了你的朋友验证请求，现在我们可以开始聊天了”。当前没有单独的 friend.accepted 事件，客户端应保留原始事件字段，并结合联系人状态核对。
 
@@ -1481,7 +1665,7 @@ print(response.json())
 
 **请求参数：无。** 不需要Path、Query或Body参数。
 
-200返回：wxid、alias、nickname、account_directory、account_generation、observed_at（Unix秒，可含小数）、source。来源是当前contact.db的本人记录；身份记录未匹配时相关字段可为null，不补造手机号或邮箱。
+200返回：wxid、alias、nickname、account_directory、account_generation、observed_at（Unix秒，可含小数）、source，以及contact_snapshot_ready、member_snapshot_ready。身份可来自实际活动contact.db连接的严格账号目录标识，无需等待联系人或群成员全量读取；资料尚未取得时alias、nickname可为null。联系人与成员分别逐批就绪，不用授权中的wxid代替实际身份。
 
 ```powershell
 Invoke-RestMethod "$base/account" -Headers @{ Authorization = "Bearer $env:WXBRIDGE_TOKEN" }
@@ -1573,6 +1757,8 @@ print(response.json())
 **接口用途：** 诊断本地联系人、群成员和消息快照是否就绪，定位数据库读取失败原因。
 
 **返回数据：** 返回快照就绪状态、观察时间、数据库读取计数、待处理消息读取数及last_error等诊断字段；不返回完整消息正文。
+
+`snapshot.mode=bounded-keyset-v1`表示使用分批快照版本。snapshot分别提供contacts/members的complete、rows、attempts、failures、retry_at_tick_ms、last_error。每次原生活动最多读256行，并在行间检查5ms协作预算；单次SQLite调用仍受底层执行耗时影响。失败采用1至30秒退避，不在每个step上重扫；refresh不会重置正在进行的分页或失败冷却。账号身份识别与联系人、群成员快照分别就绪。history_backfill_mode=requested-conversation-pages表示历史按已请求会话逐批回填。
 
 
 **请求参数：无。** 不需要Path、Query或Body参数。
