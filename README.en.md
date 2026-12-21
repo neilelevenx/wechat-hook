@@ -17,9 +17,67 @@ Native WeChat / Weixin HTTP API and message Webhooks for Windows.
 
 [Website & 7-day trial](https://wx.increns.cn) · [API reference](docs/API.md) · [Installation](docs/USAGE.md) · [Postman collection](docs/postman_collection.json) · [Telegram](https://t.me/WechatNativeHook)
 
-[Quick start](#en-quick-start) · [Capabilities](#en-capabilities) · [API routes](#en-api-routes) · [Webhooks](#en-webhooks) · [Limitations](#en-limitations) · [FAQ](#en-faq)
+[Quick start](#en-quick-start) · [Multiple accounts](#en-multi-instance) · [Group bot](#en-bots) · [Capabilities](#en-capabilities) · [API routes](#en-api-routes) · [Webhooks](#en-webhooks) · [Limitations](#en-limitations) · [FAQ](#en-faq)
 
 Detailed linked API documents are currently in Chinese; this English section covers setup, routes, operating limits and support.
+
+<a id="en-multi-instance"></a>
+
+## Running two WeChat accounts on one machine (separate folders, separate `wx.ini`, separate ports)
+
+Each account needs **its own installation folder, its own `wx.ini`, its own port and its own token**. Never point two accounts at one installation folder. Full walkthrough: [installation guide](docs/USAGE.md).
+
+```text
+D:\wechat\                    first copy: Weixin.exe + 4.2.1.11\wx.ini (port=30001)
+D:\wechat2\                   second copy: Weixin.exe + 4.2.1.11\wx.ini (port=30010)
+```
+
+```powershell
+# Exit WeChat first, then copy the whole folder - not just Weixin.exe
+Copy-Item 'D:\wechat' 'D:\wechat2' -Recurse -Force
+New-NetFirewallRule -DisplayName 'WXBridge 30010' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 30010 -Profile Private
+Start-Process 'D:\wechat\Weixin.exe'
+Start-Process 'D:\wechat2\Weixin.exe'
+```
+
+| Requirement | Detail |
+|---|---|
+| Ports must differ | One `30001`, the other `30010`; the second instance cannot bind a port already in use |
+| `wx.ini` location | The `4.2.1.11` version subfolder next to the proxy DLL, not beside `Weixin.exe` |
+| Separate tokens | Different token per folder, so auth and logs stay independent |
+| One DLL per account | Each folder carries the DLL built for its own wxid; mixing them fails the licence check |
+| Own original SDK backup | Back up each folder original `mmmojo_64.dll` as `mmmojo_64.original.dll` |
+| Verify | Each port `/account` returns its own wxid; a cross token request returns `401` |
+
+Copying the installation folder is **not** full isolation: both instances still share some global configuration, plugins and the update cache of the same Windows user.
+
+<a id="en-bots"></a>
+
+## Group-chat bot: send a wxid, get the 7-day DLL
+
+One bot serves both QQ and Telegram groups. A group member sends `wxid_xxx`, the bot queues a seven-day trial build and replies with the download link for that account DLL. Configure channels and bindings under the group-bot tab in the admin console.
+
+| Platform | Webhook URL | Verification |
+|---|---|---|
+| Telegram | `https://wx.increns.cn/api/v1/bots/telegram/<channel>` | `X-Telegram-Bot-Api-Secret-Token` compared with the channel secret |
+| QQ | `https://wx.increns.cn/api/v1/bots/qq/<channel>` | HMAC-SHA256 signature header (leave the secret empty to disable) |
+
+```text
+member: wxid_ab1cd2ef3g4h
+bot   : accepted · wxid_ab1cd2ef3g4h
+        state: building
+        send /status when it finishes to get the download link
+
+member: /status
+bot   : ready · wxid_ab1cd2ef3g4h
+        download: https://wx.increns.cn/api/v1/bots/jobs/<job>/download
+        expires: 2026-12-28 12:00 (fixed 7 days, rebuilds do not extend it)
+```
+
+- The same fixed seven-day window and single serial build queue as the website apply; an expired wxid is refused instead of restarted.
+- By default a chat can only request the wxid **bound to it** in the admin console, so nobody can pull a build for an arbitrary account. A channel may opt into public wxid requests.
+- Invalid input is explained instead of silently failing: directory suffixes (`_2260`), nicknames, phone numbers, `gh_` official accounts, group ids and WeChat aliases each get a specific message.
+- Download links need no token, but they only expose jobs accepted through that bot; unknown jobs return 404 and unfinished jobs return 409.
 
 <a id="en-quick-start"></a>
 

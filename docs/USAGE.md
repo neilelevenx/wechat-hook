@@ -66,6 +66,117 @@ callback_url=
 
 回调示例 `callback_url=https://your-server/wechat/events`。修改后退出全部微信并重新启动，不支持热重载。token用于业务HTTP调用，不会自动作为回调凭据。详见[回调协议](配置与消息回调.md)。
 
+## 一台机器运行多个微信（复制目录 + 独立 wx.ini + 不同端口）
+
+同一台 Windows 电脑可以同时运行两个微信账号，每个账号有**自己的安装目录、自己的 `wx.ini`、自己的端口和 token**，两个实例互不影响。
+
+### 1. 复制一份完整安装目录
+
+假设现用微信在 `D:\wechat`，复制成第二份：
+
+```powershell
+# 复制前先退出微信，确认该目录没有 Weixin.exe 进程
+Copy-Item 'D:\wechat' 'D:\wechat2' -Recurse -Force
+```
+
+目录结构会变成两份互相独立的微信：
+
+```text
+D:\wechat\                     第一份（原实例）
+  Weixin.exe
+  4.2.1.11\
+    Weixin.dll
+    mmmojo_64.dll             账号 A 的授权代理 DLL
+    mmmojo_64.original.dll    本机原厂 SDK 备份
+    wx.ini                    port=30001
+D:\wechat2\                    第二份（新实例）
+  Weixin.exe
+  4.2.1.11\
+    Weixin.dll
+    mmmojo_64.dll             账号 B 的授权代理 DLL（另一个 wxid 编译）
+    mmmojo_64.original.dll    本机原厂 SDK 备份
+    wx.ini                    port=30010
+```
+
+> 微信 4.x 的配置实际读取**代理 DLL 所在目录**下的 `wx.ini`，即 `4.2.1.11` 子目录；放在 `Weixin.exe` 旁边的根级 `wx.ini` 不生效。
+
+### 2. 两个目录写不同的 wx.ini
+
+**端口不能相同**，否则第二个实例启动后监听失败。示例：第一个 `30001`，第二个 `30010`。
+
+| 文件 | port | token | callback_url |
+|---|---|---|---|
+| `D:\wechat\4.2.1.11\wx.ini` | `30001` | 账号 A 自己的随机 token | 需要回调时填写 |
+| `D:\wechat2\4.2.1.11\wx.ini` | `30010` | 账号 B 自己的随机 token | 需要回调时填写 |
+
+```ini
+; D:\wechat\4.2.1.11\wx.ini
+[wx]
+port=30001
+token=<账号 A 的随机 token>
+callback_url=http://127.0.0.1:8088/wechat/events
+```
+
+```ini
+; D:\wechat2\4.2.1.11\wx.ini
+[wx]
+port=30010
+token=<账号 B 的另一个随机 token>
+callback_url=http://127.0.0.1:8088/wechat/events
+```
+
+两个文件的 token 应当不同：如果共用一个 token，任一账号的 token 泄露会同时影响两个实例，日志里也无法区分调用来源。
+
+### 3. 各自目录启动各自的 Weixin.exe
+
+```powershell
+Start-Process 'D:\wechat\Weixin.exe'
+Start-Process 'D:\wechat2\Weixin.exe'
+```
+
+- 不要只复制 `Weixin.exe` 到别的目录；必须整目录复制，微信会按进程所在目录加载 `4.2.1.11` 下的模块。
+- 第二个实例第一次启动时，Windows Defender 防火墙会为 `D:\wechat2\Weixin.exe` 单独弹一次提示，选择**专用网络**并允许。
+- 两个实例分别扫码登录**不同**的微信账号。
+
+### 4. 按账号编译并安装各自的 DLL
+
+代理 DLL 绑定登录账号的 wxid，**不能两个目录用同一份**：
+
+1. 用账号 A 的 wxid 编译，放到 `D:\wechat\4.2.1.11\mmmojo_64.dll`。
+2. 用账号 B 的 wxid 编译，放到 `D:\wechat2\4.2.1.11\mmmojo_64.dll`。
+3. 每个目录首次部署都要先把**该目录的原厂** `mmmojo_64.dll` 备份为 `mmmojo_64.original.dll`。
+
+把账号 A 的 DLL 放到账号 B 的目录，结果是被授权校验拒绝（业务接口返回授权错误），不是“也能用”。
+
+### 5. 防火墙放行两个端口
+
+```powershell
+New-NetFirewallRule -DisplayName 'WXBridge DLL HTTP 30001' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 30001 -Profile Private
+New-NetFirewallRule -DisplayName 'WXBridge DLL HTTP 30010' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 30010 -Profile Private
+Get-NetTCPConnection -LocalPort 30001,30010 -State Listen | Select-Object LocalPort,OwningProcess
+```
+
+监听应该出现两行，且 `OwningProcess` 是两个不同的 Weixin 进程 PID。
+
+### 6. 验证两个实例互不串号
+
+```sh
+curl -sS http://WINDOWS_IP:30001/account -H "Authorization: Bearer 账号A的token"
+curl -sS http://WINDOWS_IP:30010/account -H "Authorization: Bearer 账号B的token"
+# 交叉验证：用 A 的 token 请求 30010 应当返回 401
+curl -sS -o /dev/null -w '%{http_code}\n' http://WINDOWS_IP:30010/account -H "Authorization: Bearer 账号A的token"
+```
+
+各自返回自己的 `wxid`，交叉请求返回 `401`，才算端口与账号都独立。
+
+### 7. 已知边界
+
+- 消息历史按账号分别存放在各自的数据目录（`xwechat_files\<wxid>_<后缀>\wxbridge-history\messages.sqlite3`），不会混在一起。
+- **复制安装目录不等于完全隔离**：两个实例仍共享同一个 Windows 用户下的部分全局配置、插件与自动更新缓存。
+- 微信自动更新可能把其中一个目录升级到新版本，导致该目录的代理 DLL 版本不匹配，需要重新核对版本后部署。
+- 停止或升级其中一个实例时，先只结束该目录的 `Weixin.exe` 进程，另一个实例不受影响。
+- 该配置已在 Windows 上实测：两个实例分别 `30001`/`30009`、不同账号、不同 token，并行调用各自返回自己的 wxid，交叉 token 请求均为 401。
+
 ## 局域网访问与首次验证
 
 `0.0.0.0`是监听地址，远程调用使用运行微信机器的实际IP。允许Windows防火墙专用网络端口入站，例如管理员PowerShell：

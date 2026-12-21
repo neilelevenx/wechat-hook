@@ -19,7 +19,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 
 本仓库提供产品文档、脱敏响应和回调示例；原生实现及账号专属授权 DLL 单独分发。本项目为第三方接入工具，并非腾讯或微信官方 API。
 
-[快速开始](#快速开始) · [功能概览](#功能概览) · [接口总览](#接口总览) · [消息回调](#消息回调) · [已知限制](#可用范围) · [常见问题](#常见问题)
+[快速开始](#快速开始) · [同机多开](#同机多开两个微信两个目录两个端口) · [群聊机器人](#群聊机器人发-wxid拿七天-dll) · [功能概览](#功能概览) · [接口总览](#接口总览) · [消息回调](#消息回调) · [已知限制](#可用范围) · [常见问题](#常见问题)
 
 ### 功能概览
 
@@ -150,6 +150,60 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 - **XML 转发暂不可用，返回 501**；橱窗接口只提供入口信息，不提供完整商品库存或 SKU。
 
 [查看最新逐项实测范围](docs/STATUS.md) · [查看全部参数与错误码](docs/API.md)
+
+## 同机多开：两个微信、两个目录、两个端口
+
+一台 Windows 机器同时跑两个微信账号时，**每个账号用自己的安装目录、自己的 `wx.ini`、自己的端口**，不要共用一个安装目录。完整步骤见[安装教程](docs/USAGE.md#一台机器运行多个微信复制目录--独立-wxini--不同端口)。
+
+```text
+D:\wechat\                    第一份：Weixin.exe + 4.2.1.11\wx.ini（port=30001）
+D:\wechat2\                   第二份：Weixin.exe + 4.2.1.11\wx.ini（port=30010）
+```
+
+```powershell
+# 退出微信后整目录复制，不要只复制 Weixin.exe
+Copy-Item 'D:\wechat' 'D:\wechat2' -Recurse -Force
+New-NetFirewallRule -DisplayName 'WXBridge 30010' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 30010 -Profile Private
+Start-Process 'D:\wechat\Weixin.exe'
+Start-Process 'D:\wechat2\Weixin.exe'
+```
+
+| 要点 | 说明 |
+|---|---|
+| 端口不能冲突 | 一个 `30001`，另一个 `30010`；相同端口第二个实例监听失败 |
+| `wx.ini` 位置 | 放在各自的 `4.2.1.11` 版本子目录（代理 DLL 旁），不是 `Weixin.exe` 旁 |
+| token 各自独立 | 两个目录用不同 token，日志与鉴权互不影响 |
+| DLL 按账号编译 | 两个目录各放绑定本账号 wxid 的 DLL，混用会被授权校验拒绝 |
+| 原厂 SDK 各自备份 | 每个目录首次部署都备份自己的 `mmmojo_64.original.dll` |
+| 验证 | 两个端口各自 `/account` 返回自己的 wxid，交叉 token 请求返回 `401` |
+
+复制目录并**不等于**完全隔离：两个实例仍共享 Windows 用户下的部分全局配置、插件与自动更新缓存。
+
+## 群聊机器人：发 wxid，拿七天 DLL
+
+QQ 群和 Telegram 群接同一个机器人：群成员发送 `wxid_xxx`，机器人提交七天试用编译，完成后返回该账号专属 DLL 的下载地址。管理台 **群聊机器人** 页配置通道与绑定。
+
+| 平台 | Webhook 地址 | 校验方式 |
+|---|---|---|
+| Telegram | `https://wx.increns.cn/api/v1/bots/telegram/<通道ID>` | `X-Telegram-Bot-Api-Secret-Token` 与通道密钥比对 |
+| QQ | `https://wx.increns.cn/api/v1/bots/qq/<通道ID>` | HMAC-SHA256 签名头校验（可在管理台留空关闭） |
+
+```text
+群成员：wxid_ab1cd2ef3g4h
+机器人：任务已受理 · wxid_ab1cd2ef3g4h
+        状态：编译中
+        完成后发送 /status 查看下载地址
+
+群成员：/status
+机器人：编译完成 · wxid_ab1cd2ef3g4h
+        下载：https://wx.increns.cn/api/v1/bots/jobs/<任务ID>/download
+        到期：2026-12-28 12:00（固定 7 天，不因重编延长）
+```
+
+- 固定七天、同一 wxid 不重新计时、同一队列串行编译，与官网试用完全一致；有效期到期的 wxid 会被直接拒绝。
+- 默认只服务**已绑定会话**的 wxid（管理台把群 ID 绑定到 wxid），避免群里任何人替任意账号申请。确有需要时可在通道上开启“允许公开 wxid”。
+- 机器人对非法输入直接解释原因：目录后缀（`_2260`）、昵称、手机号、公众号 `gh_`、群 ID、微信号别名各有对应提示。
+- 下载地址不带 token，但只能下载该通道已受理的任务；任务不存在返回 404，未编译完成返回 409。
 
 ## 快速开始
 
