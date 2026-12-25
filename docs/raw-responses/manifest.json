@@ -9,7 +9,7 @@
     {
       "method": "POST",
       "path": "/Decode_Pic",
-      "file": "responses/Decode_Pic.json",
+      "file": "Decode_Pic.json",
       "http_status": 200,
       "request_example": {
         "src_path": "C:\\Users\\USER\\xwechat_files\\wxid_sample_account_0000\\msg\\attach\\9e20f478899dc29eb19741386f9343c8\\2026-12\\Img\\3323b68a9616e600a54d2da3ccab7717.dat",
@@ -24,7 +24,7 @@
     {
       "method": "POST",
       "path": "/ForwardXMLMsg",
-      "file": "responses/ForwardXMLMsg.json",
+      "file": "ForwardXMLMsg.json",
       "http_status": 501,
       "request_example": {
         "to_wxid": "filehelper",
@@ -39,7 +39,7 @@
     {
       "method": "POST",
       "path": "/GetSelfProfile",
-      "file": "responses/GetSelfProfile.json",
+      "file": "GetSelfProfile.json",
       "http_status": 200,
       "request_example": {},
       "bytes": 288,
@@ -51,7 +51,7 @@
     {
       "method": "POST",
       "path": "/SendImgMsg",
-      "file": "responses/SendImgMsg.json",
+      "file": "SendImgMsg.json",
       "http_status": 200,
       "request_example": {
         "wxidorgid": "filehelper",
@@ -66,7 +66,7 @@
     {
       "method": "POST",
       "path": "/SendTextMsg",
-      "file": "responses/SendTextMsg.json",
+      "file": "SendTextMsg.json",
       "http_status": 200,
       "request_example": {
         "wxidorgid": "filehelper",
@@ -81,7 +81,7 @@
     {
       "method": "GET",
       "path": "/account",
-      "file": "responses/account.json",
+      "file": "account.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 288,
@@ -93,7 +93,7 @@
     {
       "method": "POST",
       "path": "/channels/accounts/profile",
-      "file": "responses/channels-accounts-profile.json",
+      "file": "channels-accounts-profile.json",
       "http_status": 200,
       "request_example": {
         "username": "v2_060000231003b20faec8c7e28d1ac4ddc700e936b0773bc74bdf018f87d2b84c5783d07cbaa0@finder"
@@ -107,7 +107,7 @@
     {
       "method": "POST",
       "path": "/channels/accounts/showcase-entry",
-      "file": "responses/channels-accounts-showcase-entry.json",
+      "file": "channels-accounts-showcase-entry.json",
       "http_status": 200,
       "request_example": {
         "username": "v2_060000231003b20faec8c7e28d1ac4ddc700e936b0773bc74bdf018f87d2b84c5783d07cbaa0@finder"
@@ -121,7 +121,7 @@
     {
       "method": "POST",
       "path": "/channels/search",
-      "file": "responses/channels-search.json",
+      "file": "channels-search.json",
       "http_status": 200,
       "request_example": {
         "keyword": "辅食妈妈手册",
@@ -136,7 +136,7 @@
     {
       "method": "POST",
       "path": "/channels/videos/products",
-      "file": "responses/channels-videos-products.json",
+      "file": "channels-videos-products.json",
       "http_status": 200,
       "request_example": {
         "object_id": "15028306676056006178"
@@ -150,7 +150,7 @@
     {
       "method": "GET",
       "path": "/contacts",
-      "file": "responses/contacts.json",
+      "file": "contacts.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 1022973,
@@ -162,7 +162,7 @@
     {
       "method": "GET",
       "path": "/events",
-      "file": "responses/events.json",
+      "file": "events.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 2141880,
@@ -174,7 +174,7 @@
     {
       "method": "GET",
       "path": "/groups/10000000000@chatroom/members",
-      "file": "responses/group-members.json",
+      "file": "group-members.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 4918,
@@ -186,7 +186,7 @@
     {
       "method": "GET",
       "path": "/groups",
-      "file": "responses/groups.json",
+      "file": "groups.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 4198,
@@ -198,7 +198,7 @@
     {
       "method": "GET",
       "path": "/health",
-      "file": "responses/health.json",
+      "file": "health.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 1181,
@@ -210,7 +210,7 @@
     {
       "method": "GET",
       "path": "/messages/recent?conversation=filehelper&limit=5&refresh=1",
-      "file": "responses/messages-recent.json",
+      "file": "messages-recent.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 2059,
@@ -222,7 +222,7 @@
     {
       "method": "POST",
       "path": "/native/channel-selftest",
-      "file": "responses/native-channel-selftest.json",
+      "file": "native-channel-selftest.json",
       "http_status": 200,
       "request_example": {},
       "bytes": 242,
@@ -234,7 +234,7 @@
     {
       "method": "GET",
       "path": "/native/db-status",
-      "file": "responses/native-db-status.json",
+      "file": "native-db-status.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 990,
@@ -246,7 +246,7 @@
     {
       "method": "POST",
       "path": "/official-accounts/articles",
-      "file": "responses/official-accounts-articles.json",
+      "file": "official-accounts-articles.json",
       "http_status": 200,
       "request_example": {
         "username": "gh_db42dd77a814"
@@ -260,7 +260,7 @@
     {
       "method": "GET",
       "path": "/official-accounts",
-      "file": "responses/official-accounts.json",
+      "file": "official-accounts.json",
       "http_status": 200,
       "request_example": null,
       "bytes": 3170,

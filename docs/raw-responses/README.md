@@ -1,6 +1,6 @@
 # 响应示例
 
-以下是历史实测返回的脱敏格式示例，不是当前在线账号的数据。字段说明和可用范围以最新 API 文档及实测状态为准。示例中的账号、URL、游标和文件标识需要替换为实际调用结果。
+以下是历史实测返回的脱敏格式示例，不是当前在线账号的数据。字段说明和可用范围以最新 API 文档及实测状态为准。示例中的账号、URL、游标和文件标识需要替换为实际调用结果。`manifest.json` 只索引 20 个接口 HTTP 响应样本；其中 `files[].file` 是相对本目录的路径。其余样本是补充的回调、诊断或兼容名称示例，不计入这 20 项。
 
 | 文件 | 对应接口 / 类型 | 说明 |
 |---|---|---|
@@ -23,7 +23,7 @@
 | [group-message.json](group-message.json) | 消息回调事件 | 群聊收到新消息的 Webhook POST 负载（`message.received`） |
 | [groups.json](groups.json) | `GET /groups` | 当前账号本地已知群列表响应 |
 | [health.json](health.json) | `GET /health` | 服务进程、授权、缓存与回调诊断状态响应 |
-| [manifest.json](manifest.json) | 样本清单 | 20 个接口脱敏响应样本的路径、请求示例与 SHA-256 索引 |
+| [manifest.json](manifest.json) | 样本清单 | 20 个接口脱敏 HTTP 响应的请求、状态码、文件大小与 SHA-256 索引；文件路径相对本目录 |
 | [messages-recent.json](messages-recent.json) | `GET /messages/recent` | 指定会话最近消息记录查询响应 |
 | [native-channel-selftest.json](native-channel-selftest.json) | `POST /native/channel-selftest` | 原生 JSON 通道与回调自检响应 |
 | [native-db-status.json](native-db-status.json) | `GET /native/db-status` | 原生数据库快照、账号代次与错误计数响应 |
