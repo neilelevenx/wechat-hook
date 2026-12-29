@@ -1,6 +1,6 @@
 # WXBridge API 参考
 
-服务监听：`0.0.0.0:30001`；局域网通过运行机器的实际IP访问。示例统一使用`$BASE_URL`，网页会自动采用当前访问地址。以下只介绍当前 DLL 已注册的 **34 个接口**。适配 Windows 微信 4.2.1.11 x64。直接访问 `/docs` 可搜索接口、复制curl；完整返回单独链接查看。
+服务监听：`0.0.0.0:30001`；局域网通过运行机器的实际IP访问。示例统一使用`$BASE_URL`，网页会自动采用当前访问地址。以下只介绍当前 DLL 已注册的 **36 个接口**。适配 Windows 微信 4.2.1.11 x64。直接访问 `/docs` 可搜索接口、复制curl；完整返回单独链接查看。
 
 ## 账号与有效期授权
 
@@ -55,6 +55,8 @@ curl -sS -H "Authorization: Bearer $TOKEN" "$BASE_URL/health"
 | POST | `/channels/accounts/profile` | 可用 | 作者资料、作品及连续翻页，缺失时自动创建 | [查看](#profile) |
 | POST | `/channels/following/videos` | 可用 | 已关注视频流，last_buffer分页 | [查看](#following) |
 | POST | `/channels/live` | 可用 | 推荐直播列表，last_buffer/session_buffer分页 | [查看](#live) |
+| POST | `/channels/live/join` | 可用 | 根据直播对象加入直播间，取得发送弹幕所需live_cookies | [查看](#live-join) |
+| POST | `/channels/live/danmu/create` | 可用 | 向已加入的直播间发送一条文字弹幕 | [查看](#live-danmu-create) |
 | POST | `/channels/videos/comments` | 可用 | 一级评论、楼中楼，原生last_buffer分页 | [查看](#video-comments) |
 | POST | `/channels/videos/comments/create` | 可用 | 发表评论或回复，持久 request_id 去重 | [查看](#video-comment-create) |
 | POST | `/channels/videos/products` | 可用 | 指定作品挂载商品，自动创建原生请求 | [查看](#products) |
@@ -175,7 +177,7 @@ HTTP200仍需核对存在的response.base_resp.ret、response.jsapi_resp.ret及d
 
 **接口用途：** 按关键词搜索视频号的视频、账号或直播，并读取后续搜索结果。
 
-**返回数据：** 返回原生搜索结果卡片、docID、searchID、offset、当前page和has_more；不同type的卡片结构不同，搜索结果中的ID可用于后续内容查询。
+**返回数据：** 返回原生搜索结果卡片、docID、searchID、offset、当前page和has_more；不同type的卡片结构不同，结果中的 Finder 标识（以 `@finder` 结尾的 `finder_username`、`username`）与账号数据保留原样，未做脱敏；可直接用作 `/channels/accounts/profile` 的 `username` 参数。仅凭证和会话类字段（Cookie、token、ticket、session key）返回 `[redacted]`；搜索结果里的原生分页 `cookies` 属于会话材料，同样遮蔽。翻页游标由服务端管理，调用方无需传 cookies。
 
 
 | 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
@@ -365,6 +367,91 @@ response = requests.post(
 response.raise_for_status()
 # HTTP 200 后仍应核对接口返回的原生业务状态码。
 print(response.json())
+```
+
+<a id="live-join"></a>
+### POST /channels/live/join
+
+**分类：** 视频号
+
+**接口用途：** 用 /channels/live 返回的对象加入直播间，并取得后续发送弹幕需要的短期 live_cookies。调用方无需单独初始化 finderInit 或调用 /contexts/activate；服务端会读取当前登录账号的 finderInit 上下文，再经 finderLive scope 调 pc_finderjoinlive（cmdid 4233）。使用前确认微信已登录且 /health 为 ready。
+
+**返回数据：** 原生 data/response、state、server_confirmed、ret、object_id、live_id；微信返回 live_cookies 或 liveCookies 时，接口在顶层提供 live_cookies。HTTP 200 且 ret=0 表示微信确认加入；加入不保证直播仍在线或后续评论权限可用。
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|---|
+| object_id | Body | string | 是 | 无 | /channels/live 返回的直播对象ID，十进制字符串 |
+| live_id | Body | string | 是 | 无 | 同一对象 live_info.live_id，十进制字符串 |
+| object_nonce_id | Body | string | 是 | 无 | 同一直播对象的 object_nonce_id |
+| finder_username | Body | string | 否 | 空 | 当前登录账号的视频号 username；可省略，接口从 finderInit 自动读取。若提供必须匹配当前账号，不要传直播对象主播的 username |
+| scene | Body | integer | 否 | 2 | 1 表示主播本人直播间，2 表示普通观看场景；普通观众使用 2 |
+
+live_id、object_id 和 nonce 必须取自同一个 /channels/live 原生对象。加入直播间是一次对微信的真实请求；可见状态和加入限制以微信响应为准。请把返回的 live_cookies 短期保存在当前调用流程中，不要写入公开日志。
+
+
+
+
+```sh
+curl -sS -X POST "$BASE_URL/channels/live/join" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data-raw '{"object_id":"LIVE_OBJECT_ID","live_id":"LIVE_ID","object_nonce_id":"NATIVE_NONCE"}'
+```
+
+**Python requests 示例：**
+
+```python
+import os
+import requests
+
+base_url = os.environ.get("WXBRIDGE_BASE_URL", "$BASE_URL")
+headers = {"Authorization": f"Bearer {os.environ['WXBRIDGE_TOKEN']}"}
+payload = {"object_id": "LIVE_OBJECT_ID", "live_id": "LIVE_ID",
+           "object_nonce_id": "NATIVE_NONCE"}
+response = requests.post(f"{base_url}/channels/live/join", headers=headers, json=payload, timeout=30)
+print(response.status_code, response.json())
+response.raise_for_status()
+room = response.json()
+if not room.get("server_confirmed") or not room.get("live_cookies"):
+    raise RuntimeError("微信未确认进入直播间或未返回 live_cookies")
+```
+
+<a id="live-danmu-create"></a>
+### POST /channels/live/danmu/create
+
+**分类：** 视频号
+
+**接口用途：** 向已加入的直播间发送一条普通文字弹幕，通过 pc_finderpostlivemsg（cmdid 4145）。object_id、live_id 与 live_cookies 分别取自直播列表和上一步 join 响应；content 由调用方提供。不支持直播回复、礼物或其他消息类型。
+
+**返回数据：** 确认创建时返回 HTTP 201、state=created、server_confirmed=true、ret=0、服务端生成的 request_id 及原生 data/response。request_id 只用于关联结果，不提供幂等或去重。
+
+| 参数 | 位置 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|---|
+| object_id | Body | string | 是 | 无 | 直播对象ID，十进制字符串，来自同一条直播信息 |
+| live_id | Body | string | 是 | 无 | live ID，十进制字符串，来自同一条直播信息 |
+| live_cookies | Body | string | 是 | 无 | 最近一次成功 /channels/live/join 返回的 live_cookies |
+| content | Body | string | 是 | 无 | 1..2000 UTF-8字节；不能全为空白或含NUL |
+| finder_username | Body | string | 否 | 空 | 当前登录账号的视频号 username；若提供必须匹配当前账号。普通观众通常不需要填写 |
+| scene | Body | integer | 否 | 2 | 1 表示主播本人直播间，2 表示普通观看场景；默认 2，影响 liteapp 是否附带 finder_username |
+
+每次调用由服务端生成新的 request_id 并向微信提交一次弹幕；该 ID 不提供去重。HTTP 503 且 state=outcome_unknown 时结果可能未知，请先在直播间核对再决定后续操作。微信 ret=-24 映射 HTTP 429，表示触发限制；不要自动重试或批量发送。直播关闭、未实名、禁言、敏感词和反垃圾限制由微信原生返回。
+
+```sh
+curl -sS -X POST "$BASE_URL/channels/live/danmu/create" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json; charset=utf-8' \
+  --data-raw '{"object_id":"LIVE_OBJECT_ID","live_id":"LIVE_ID","live_cookies":"LIVE_COOKIES_FROM_JOIN","content":"你好，正在观看直播"}'
+```
+
+**Python requests 示例：**
+
+```python
+import os
+import requests
+
+base_url = os.environ.get("WXBRIDGE_BASE_URL", "$BASE_URL")
+headers = {"Authorization": f"Bearer {os.environ['WXBRIDGE_TOKEN']}"}
+payload = {"object_id": room["object_id"], "live_id": room["live_id"],
+           "live_cookies": room["live_cookies"], "content": "你好，正在观看直播"}
+response = requests.post(f"{base_url}/channels/live/danmu/create", headers=headers, json=payload, timeout=30)
+print(response.status_code, response.json())
+response.raise_for_status()
 ```
 
 <a id="video-comments"></a>
