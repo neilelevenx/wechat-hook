@@ -119,7 +119,7 @@ Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflo
 
 ### API routes
 
-**34 documented routes across seven categories**, including the reserved XML forwarding route that currently returns HTTP 501. Follow each link for parameters, pagination and curl / Python examples.
+**36 documented routes across seven categories**, including the reserved XML forwarding route that currently returns HTTP 501. Follow each link for parameters, pagination and curl / Python examples.
 
 | Category | Method and route | Data / pagination |
 |---|---|---|
@@ -127,6 +127,8 @@ Use the HTTP API as a backend for a **WeChat chatbot**, customer service workflo
 | Channels | [POST `/channels/accounts/profile`](docs/API.md#profile) | Creator profile and posts; `last_buffer` |
 | Channels | [POST `/channels/following/videos`](docs/API.md#following) | Following feed; `last_buffer` / `session_buffer` |
 | Channels | [POST `/channels/live`](docs/API.md#live) | Recommended live streams; `last_buffer` / `session_buffer` |
+| Channels | [POST `/channels/live/join`](docs/API.md#live-join) | Join a live room with its object IDs and obtain short-lived `live_cookies` | Returns `live_cookies` |
+| Channels | [POST `/channels/live/danmu/create`](docs/API.md#live-danmu-create) | Post one text danmaku to the joined room; the server generates `request_id` | Single write, no deduplication |
 | Channels | [POST `/channels/videos/comments`](docs/API.md#video-comments) | Comments and replies; `last_buffer` |
 | Channels | [POST `/channels/videos/comments/create`](docs/API.md#video-comment-create) | Submit comment/reply; persistent request_id deduplication |
 | Channels | [POST `/channels/videos/products`](docs/API.md#products) | Product links attached to a video |
@@ -226,7 +228,7 @@ For separate computers, change `WECHAT_HOST` in the script to the WeChat compute
 
 | Resource | Contents |
 |---|---|
-| [API reference](docs/API.md) | All 34 published routes, parameters, errors and curl / Python examples |
+| [API reference](docs/API.md) | All 36 published routes, parameters, errors and curl / Python examples |
 | [Installation and usage](docs/USAGE.md) | Deployment, wxid, LAN access and troubleshooting |
 | [Callback guide](docs/配置与消息回调.md) | Configuration, fields, retries, images and video metadata |
 | [Verification status](docs/STATUS.md) | Tested scope and unavailable features |
