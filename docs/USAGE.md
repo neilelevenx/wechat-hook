@@ -234,8 +234,18 @@ DLL不绑定硬件，换机不延长有效期；内容请求对象在新进程�
 
 登录已授权微信后直接调用列表，DLL自动准备请求环境；无需手动打开朋友圈或调用预热接口。依次从列表取得media_id、download_api、variants，再准备媒体并GET返回的download_url。参数映射、有效期与错误码见[API参考](API.md#moments-media)。
 
-可运行[Python调用示例](examples/download_moments_media.py)，支持按返回游标查找媒体，以及下载字节数、类型与SHA-256核验。仅调用HTTP接口，不包含Hook实现。
+可运行[Python调用示例](examples/download_moments_media.py)，支持按返回游标查找媒体，以及下载字节数、类型与SHA-256核验。脚本默认最多检查 5 页；未找到时可用 `--max-pages N` 提高上限，范围仍限于接口返回的可见列表。仅调用HTTP接口，不包含Hook实现。
 
+Windows PowerShell（在仓库根目录执行）：
+```powershell
+python -m pip install requests
+$env:WXBRIDGE_BASE_URL = "http://WINDOWS_IP:30001"
+$env:WXBRIDGE_TOKEN = "YOUR_TOKEN"
+python .\docs\examples\download_moments_media.py --username CONTACT_USERNAME --type video --variant original --output moment.mp4
+# 封面：variant改为thumb，output改为cover.jpg
+```
+
+Bash/zsh（同样在仓库根目录执行）：
 ```sh
 python -m pip install requests
 export WXBRIDGE_BASE_URL="http://WINDOWS_IP:30001"
