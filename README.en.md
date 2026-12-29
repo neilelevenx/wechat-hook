@@ -202,6 +202,7 @@ For separate computers, change `WECHAT_HOST` in the script to the WeChat compute
 ### Compatibility and known limitations
 
 - The supported native DLL target is **Windows WeChat / Weixin 4.2.1.11 x64**. Other versions require adaptation; the WeChat runtime remains on Windows even when callers use another operating system.
+- The proxy DLL only targets 4.2.1.11, so an automatic client upgrade breaks the pairing. During the first five minutes after the client starts, the DLL terminates `WeixinUpdate.exe`, polling at most every two seconds and exiting the thread afterwards. Already downloaded update packages and update records must be cleared manually as described in the [installation guide](docs/USAGE.md).
 - History comes from the current account's local database and subsequent persistent records. It does not fetch cloud history that has not synchronized locally. Initial backfill may return `503/message_history_initializing`.
 - `before_local_id` pages backward and `after_local_id` reads newer records; they are mutually exclusive. Records are merged by account, conversation and message ID in the account-local `wxbridge-history/messages.sqlite3`.
 - Access to content follows the logged-in account's permissions and native responses. A successful HTTP status or an empty list does not prove that every feature is available.
