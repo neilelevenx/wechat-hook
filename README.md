@@ -62,7 +62,7 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 
 ## 接口总览
 
-**34 个 HTTP 接口，分为 7 类。** 下表列出每个接口的用途、返回内容与分页方式，点击路径查看参数及 curl / Python requests 示例。
+**36 个 HTTP 接口，分为 7 类。** 下表列出每个接口的用途、返回内容与分页方式，点击路径查看参数及 curl / Python requests 示例。
 
 [视频号 · 8](#视频号) · [公众号 · 4](#公众号) · [朋友圈 · 4](#朋友圈) · [消息 · 6](#消息) · [群 · 2](#群) · [搜索与添加好友 · 3](#搜索与添加好友) · [账号与诊断 · 7](#账号与诊断)
 
@@ -76,6 +76,8 @@ Windows 微信原生 HTTP API 与消息 Webhook。支持视频号、公众号、
 | POST | [`/channels/accounts/profile`](docs/API.md#profile) | 作者资料与作品列表，包含作品 ID、描述及媒体信息 | `last_buffer` |
 | POST | [`/channels/following/videos`](docs/API.md#following) | 当前账号已关注视频号的视频流、作者及作品信息 | `last_buffer` / `session_buffer` |
 | POST | [`/channels/live`](docs/API.md#live) | 推荐直播列表、主播资料、可读取的直播播放地址 | `last_buffer` / `session_buffer` |
+| POST | [`/channels/live/join`](docs/API.md#live-join) | 用直播对象加入直播间，取得发送弹幕所需 `live_cookies` | 返回 `live_cookies` |
+| POST | [`/channels/live/danmu/create`](docs/API.md#live-danmu-create) | 向已加入的直播间发送一条文字弹幕，`request_id` 由服务端生成 | 单次写入，不去重 |
 | POST | [`/channels/videos/comments`](docs/API.md#video-comments) | 视频一级评论与楼中楼回复；返回作者、正文、评论 ID 和回复关系 | `last_buffer` |
 | POST | [`/channels/videos/comments/create`](docs/API.md#video-comment-create) | 为作品发表评论或回复 | request_id去重 |
 | POST | [`/channels/videos/products`](docs/API.md#products) | 指定视频挂载的商品名称、跳转链接及关联作品 ID | — |
@@ -262,7 +264,7 @@ python callback_server.py
 
 | 文档 | 内容 |
 |---|---|
-| [API 参考](docs/API.md) | 34 个接口、七类功能、参数、返回数据、curl / requests |
+| [API 参考](docs/API.md) | 36 个接口、七类功能、参数、返回数据、curl / requests |
 | [安装与使用](docs/USAGE.md) | 查找 wxid、部署、局域网访问、换机和排障 |
 | [消息回调](docs/配置与消息回调.md) | 配置、字段、重试、图片与视频、持久记录 |
 | [授权与七天试用](docs/AUTHORIZATION.md) | 账号授权、重复编译、串行队列与固定有效期 |
